@@ -1,0 +1,589 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Ώρες & Deadlines</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: calm work tool, a foreman's time board — terse and exact.
+   IDEA: a punch-clock control panel: one big running readout, strips of tasks, a ruled week sheet.
+   PICTURE: the live timer readout, then the week grid of meetings and logged time.
+   COLOUR and TYPE: steel panel, black, white, alarm red for running/overdue; Inter Tight 600 + Inter.
+   LAYOUT: black clock band (readout 40%, stat strips beside), tabs, then the working list or sheet. */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--card:light-dark(#fff,#20252a);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#4f5a64,#9ca7b0);--line:light-dark(#b8c1c8,#353c43);--red:light-dark(#d81f14,#ff4f42);--panel:#0d0f11;--meet:light-dark(#0d0f11,#e6eaed);--meetink:light-dark(#fff,#0d0f11);--log:light-dark(#6f7f8c,#56636e);--soft:light-dark(#e9edf0,#2a3036)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;font-variant-numeric:tabular-nums}
+h1,h2,h3{font-family:"Inter Tight",Inter,system-ui,sans-serif;font-weight:600;line-height:1.05;margin:0;text-wrap:balance}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+button,input,select,textarea{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--card);padding:0 14px;white-space:nowrap}
+button.pri{background:var(--ink);color:var(--card);border-color:var(--ink);font-weight:600}
+input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:8px;background:var(--card);padding:8px 10px;width:100%}
+:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto}[hidden]{display:none!important}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="top band">
+<style>
+.top{background:var(--panel);color:#eef1f3;padding-bottom:0}
+.top .wrap{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:clamp(14px,2.4vw,32px)}
+.ttl{grid-column:1/-1;display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.ttl h1{font-size:clamp(28px,4vw,40px)}
+.save{font-size:13px;color:#9ca7b0;background:none;border:0;padding:0;min-height:32px;white-space:normal;text-align:right;cursor:default}
+.save.warn{color:#ffb4ad;text-decoration:underline;cursor:pointer}
+.clock{background:#000;border:1px solid #2a3036;border-radius:14px;padding:20px 22px;display:flex;flex-direction:column;gap:10px}
+.lbl{font-size:13px;color:#9ca7b0;display:flex;align-items:center;gap:8px}
+.dot{width:10px;height:10px;border-radius:50%;background:#56636e}
+.run .dot{background:#ff4f42;animation:pulse 1.4s infinite}@keyframes pulse{50%{opacity:.2}}
+.readout{font:600 clamp(52px,8vw,88px)/1 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.run .readout{color:#ff4f42}
+.ctask{font-size:17px;min-height:1.5em;overflow-wrap:anywhere}
+.crow{display:flex;gap:8px;flex-wrap:wrap}
+.crow select{flex:1 1 180px;background:#16191c;border-color:#353c43;color:#eef1f3}
+.crow button{background:#eef1f3;color:#0d0f11;border-color:#eef1f3;font-weight:600}
+.crow button.stop{background:#ff4f42;border-color:#ff4f42;color:#fff}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;background:#2a3036;border:1px solid #2a3036;border-radius:14px;overflow:hidden}
+.stat{background:#0d0f11;padding:16px 18px;display:flex;flex-direction:column;justify-content:space-between;gap:8px}
+.stat b{font:600 clamp(26px,3.4vw,38px)/1 "Inter Tight",Inter,sans-serif;overflow-wrap:anywhere}
+.stat b.sm{font-size:clamp(18px,2.2vw,22px);line-height:1.2}
+.stat span{font-size:13px;color:#9ca7b0}.stat.alert b{color:#ff4f42}
+nav.tabs{grid-column:1/-1;display:flex;gap:4px;overflow-x:auto;margin-top:6px}
+nav.tabs a{color:#cfd6dc;text-decoration:none;padding:12px 18px;border-radius:10px 10px 0 0;font-weight:500;white-space:nowrap;min-height:44px}
+nav.tabs a[aria-current=page]{background:var(--bg);color:var(--ink)}
+@media(max-width:760px){.top .wrap{grid-template-columns:minmax(0,1fr)}}
+</style>
+<div class="wrap">
+  <div class="ttl"><h1>Ώρες & Deadlines</h1><button class="save" id="save" type="button" disabled>Σύνδεση με τη βάση…</button></div>
+  <div class="clock" id="clock">
+    <div class="lbl"><span class="dot"></span><span id="clbl">Χρονόμετρο σταματημένο</span></div>
+    <div class="readout" id="readout">0:00:00</div>
+    <div class="ctask" id="ctask"></div>
+    <div class="crow" id="crow"></div>
+  </div>
+  <div class="stats" id="stats"></div>
+  <nav class="tabs" aria-label="Προβολές">
+    <a href="#tasks" data-v="tasks">Tasks</a><a href="#week" data-v="week">Εβδομάδα</a><a href="#hours" data-v="hours">Ώρες & εξαγωγή</a>
+  </nav>
+</div>
+</header>
+
+<main>
+<section class="band view" id="v-tasks">
+<style>
+.addf{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,1.4fr) minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;background:var(--card);padding:12px;border-radius:12px;border:1px solid var(--line);align-items:end}
+.addf label,dialog label{display:flex;flex-direction:column;font-size:13px;color:var(--mute);gap:4px}
+@media(max-width:820px){.addf{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.addf .t,.addf button{grid-column:1/-1}}
+.grp{margin-top:26px}.grp h2{font-size:20px;display:flex;gap:10px;align-items:baseline}
+.grp h2 small{font:500 13px Inter,sans-serif;color:var(--mute)}.grp.over h2{color:var(--red)}
+.list{margin-top:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.trow{display:grid;grid-template-columns:44px minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:8px 10px 8px 6px;border-top:1px solid var(--line)}
+.trow:first-child{border-top:0}
+.chk{width:44px;padding:0;border:0;background:none;display:grid;place-items:center}
+.box{width:24px;height:24px;border:2px solid var(--ink);border-radius:6px;display:grid;place-items:center}
+.done .box{background:var(--ink);color:var(--card)}
+.tt{font-weight:500;overflow-wrap:anywhere}.done .tt{text-decoration:line-through;color:var(--mute)}
+.meta{font-size:13px;color:var(--mute);display:flex;gap:4px 12px;flex-wrap:wrap}
+.bar{height:4px;background:var(--soft);border-radius:2px;margin-top:6px;max-width:240px}
+.bar i{display:block;height:100%;background:var(--ink);border-radius:2px}.bar i.over{background:var(--red)}
+.due{font-size:13px;font-weight:600;white-space:nowrap;padding:4px 10px;border-radius:99px;background:var(--soft)}
+.due.o{background:var(--red);color:#fff}.due.t{color:var(--red)}
+.acts{display:flex;gap:4px}.ib{width:44px;padding:0;display:grid;place-items:center}
+.ib.on{background:var(--red);border-color:var(--red);color:#fff}
+.empty{padding:28px 16px;text-align:center;color:var(--mute)}
+details.grp summary{cursor:pointer;font:600 20px "Inter Tight",Inter,sans-serif;min-height:44px;display:flex;align-items:center}
+@media(max-width:600px){.trow{grid-template-columns:44px minmax(0,1fr) auto}.trow .due{grid-column:2;grid-row:2;justify-self:start}.acts{grid-column:3;grid-row:1/3;flex-direction:column}}
+</style>
+<div class="wrap">
+  <form class="addf" id="addf" autocomplete="off">
+    <label class="t">Νέο task<input name="title" required maxlength="200" placeholder="π.χ. Διόρθωση κεφαλαίου 3"></label>
+    <label>Project<input name="project" list="projs" maxlength="80" placeholder="π.χ. EPIIC"></label>
+    <label>Deadline<input type="date" name="deadline"></label>
+    <label>Εκτίμηση (ώρες)<input type="number" name="est" min="0" step="0.25" inputmode="decimal"></label>
+    <button class="pri" type="submit">Προσθήκη</button>
+  </form>
+  <datalist id="projs"></datalist>
+  <div id="tlist"></div>
+</div>
+</section>
+
+<section class="band view" id="v-week" hidden>
+<style>
+.wbar{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:14px}
+.wbar h2{font-size:clamp(22px,3vw,30px);margin-right:auto}
+.wk{display:grid;grid-template-columns:52px repeat(7,minmax(96px,1fr));min-width:760px;background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.dh{padding:8px 8px 10px;border-left:1px solid var(--line);border-bottom:1px solid var(--line);font-size:13px;min-height:76px}
+.dh.c{border-left:0}
+.dh b{display:block;font:600 22px/1.1 "Inter Tight",Inter,sans-serif}
+.dh.today{background:var(--ink);color:var(--card)}
+.dh .tot{opacity:.7}
+.dl{display:block;margin-top:4px;font-size:12px;font-weight:600;color:var(--red);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dh.today .dl{color:#ff7a70}
+.ut{display:block;width:100%;margin-top:4px;min-height:24px;padding:2px 6px;border:0;border-radius:5px;background:var(--log);color:#fff;font-size:12px;text-align:left;overflow:hidden;text-overflow:ellipsis}
+.hrs{position:relative}.hrs span{position:absolute;right:6px;font-size:12px;color:var(--mute);transform:translateY(-50%)}
+.col{position:relative;border-left:1px solid var(--line);cursor:copy;background-image:repeating-linear-gradient(to bottom,transparent 0 calc(var(--h) - 1px),var(--line) calc(var(--h) - 1px) var(--h))}
+.blk{position:absolute;border-radius:6px;padding:3px 6px;font-size:12px;line-height:1.25;overflow:hidden;cursor:pointer;border:0;text-align:left;min-height:0;white-space:normal;box-shadow:0 0 0 1px var(--card)}
+.blk b{display:block;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.blk.m{background:var(--meet);color:var(--meetink)}.blk.l{background:var(--log);color:#fff}.blk.r{background:var(--red);color:#fff}
+.now{position:absolute;left:0;right:0;height:2px;background:var(--red);pointer-events:none}
+.legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:13px;color:var(--mute)}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+</style>
+<div class="wrap">
+  <div class="wbar"><h2 class="wt"></h2><button data-w="-1" aria-label="Προηγούμενη εβδομάδα">‹</button><button data-w="0">Τρέχουσα</button><button data-w="1" aria-label="Επόμενη εβδομάδα">›</button><button class="pri" id="addMeet">+ Meeting</button></div>
+  <div class="scroll"><div class="wk" id="wk" style="--h:44px"></div></div>
+  <div class="legend"><span><i style="background:var(--meet)"></i>Meetings</span><span><i style="background:var(--log)"></i>Καταγεγραμμένος χρόνος</span><span><i style="background:var(--red)"></i>Χρονόμετρο που τρέχει / deadline</span><span>Πάτα σε κενό σημείο μιας μέρας για νέο meeting εκείνη την ώρα.</span></div>
+</div>
+</section>
+
+<section class="band view" id="v-hours" hidden>
+<style>
+.exp{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.tog{display:flex;align-items:center;gap:8px;font-size:14px;min-height:44px;margin-left:auto}.tog input{width:20px;height:20px;min-height:0}
+.hgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}
+@media(max-width:800px){.hgrid{grid-template-columns:minmax(0,1fr)}.tog{margin-left:0}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px 18px}
+.card h3{font-size:18px;margin-bottom:12px}
+.big{font:600 clamp(36px,5vw,52px)/1 "Inter Tight",Inter,sans-serif;margin-bottom:4px}
+.drow{display:grid;grid-template-columns:6.2em minmax(0,1fr) 6.2em;white-space:nowrap;gap:10px;align-items:center;padding:5px 0;font-size:14px}
+.tr{height:14px;background:var(--soft);border-radius:3px;overflow:hidden;display:flex}
+.tr i{display:block;height:100%}.tr .a{background:var(--log)}.tr .b{background:var(--meet)}
+.v{text-align:right;white-space:nowrap;font-weight:600}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:left;font-size:13px;color:var(--mute);font-weight:500;border-bottom:1px solid var(--line);padding:8px 6px}
+td{padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
+td.n,th.n{text-align:right;white-space:nowrap}tfoot td{font-weight:600;border-bottom:0}
+.tag{font-size:12px;padding:2px 8px;border-radius:99px;background:var(--log);color:#fff;white-space:nowrap}.tag.m{background:var(--meet);color:var(--meetink)}
+td button{min-height:36px;padding:0 10px;font-size:14px}
+.note{font-size:13px;color:var(--mute);margin-top:10px}
+.bk{margin-top:16px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+</style>
+<div class="wrap">
+  <div class="wbar"><h2 class="wt"></h2><button data-w="-1" aria-label="Προηγούμενη εβδομάδα">‹</button><button data-w="0">Τρέχουσα</button><button data-w="1" aria-label="Επόμενη εβδομάδα">›</button></div>
+  <div class="exp">
+    <button class="pri" id="xDet">Εξαγωγή εβδομάδας (CSV)</button>
+    <button id="xSum">Σύνοψη (CSV)</button>
+    <button id="xCopy">Αντιγραφή σύνοψης</button>
+    <button id="addLog">+ Χειροκίνητη καταχώριση</button>
+    <label class="tog"><input type="checkbox" id="cm" checked>Τα meetings μετράνε στις ώρες</label>
+  </div>
+  <div class="hgrid">
+    <div class="card"><h3>Ανά ημέρα</h3><div class="big" id="htot">0λ</div><div id="hdays"></div></div>
+    <div class="card"><h3>Ανά project</h3><div class="scroll"><table id="hproj"></table></div></div>
+  </div>
+  <div class="card" style="margin-top:16px"><h3>Καταχωρίσεις εβδομάδας</h3><table class="stack" id="hlog"></table>
+    <p class="note">Το χρονόμετρο που τρέχει μετράει εδώ μόλις το σταματήσεις. Τα CSV ανοίγουν απευθείας στο Excel (ελληνικά, διαχωριστικό ;).</p></div>
+  <div class="card" style="margin-top:16px"><h3>Αντίγραφο ασφαλείας</h3>
+    <p style="margin:0;font-size:14px;color:var(--mute)">Όλα αποθηκεύονται στη βάση στον server σου και συγχρονίζονται σε κάθε συσκευή όπου βάζεις τον κωδικό. Ο server κρατά επιπλέον αυτόματα αντίγραφα. Εδώ μπορείς να κατεβάσεις και δικό σου αρχείο.</p>
+    <div class="bk"><button id="bExp">Κατέβασμα backup (.json)</button><button id="bImp">Επαναφορά από backup</button><input type="file" id="bFile" accept=".json,application/json" hidden></div>
+  </div>
+</div>
+</section>
+</main>
+
+<style>
+dialog{border:0;border-radius:14px;padding:0;width:min(520px,calc(100vw - 24px));background:var(--card);color:var(--ink);box-shadow:0 20px 60px rgb(0 0 0/.35)}
+dialog::backdrop{background:rgb(13 15 17/.55)}
+dialog form{padding:20px;display:grid;gap:12px}dialog h3{font-size:22px}
+.f2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
+.dact{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-top:6px}
+.dact .del{margin-right:auto;color:var(--red);border-color:var(--red)}
+.ck{flex-direction:row!important;align-items:center;gap:8px!important;font-size:15px!important;color:var(--ink)!important;min-height:44px}.ck input{width:20px;height:20px;min-height:0}
+textarea{min-height:70px;resize:vertical}
+dialog{max-height:calc(100dvh - 24px);overflow:auto}
+.sub{margin:0;font-size:13px;color:var(--mute)}.calc{margin:0;font-weight:600;min-height:1.5em}
+.tlog{border-top:1px solid var(--line);padding-top:12px;display:grid;gap:8px}
+.tlh{display:flex;justify-content:space-between;gap:8px;font-size:15px}.tlh span{font-weight:600}
+.tent{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:10px;padding:4px 0;border-bottom:1px solid var(--line);font-size:14px}
+.tent .n{font-weight:600;white-space:nowrap}.tent button{min-height:36px;padding:0 10px;font-size:14px}
+.tent small{color:var(--mute)}
+.qadd{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.lnk{border:0;background:none;padding:0;min-height:36px;justify-self:start;text-decoration:underline;color:var(--mute);font-size:14px}
+.toast{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);background:var(--panel);color:#fff;padding:12px 18px;border-radius:10px;font-size:14px;opacity:0;pointer-events:none;transition:opacity .2s;max-width:calc(100vw - 32px);z-index:9}
+.toast.show{opacity:1}
+</style>
+<dialog id="dTask"><form>
+  <h3>Task</h3><input type="hidden" name="id">
+  <label>Τίτλος<input name="title" required maxlength="200"></label>
+  <div class="f2"><label>Project<input name="project" list="projs" maxlength="80"></label><label>Deadline<input type="date" name="deadline"></label></div>
+  <div class="f2"><label>Εκτίμηση (ώρες)<input type="number" name="est" min="0" step="0.25" inputmode="decimal"></label><label class="ck"><input type="checkbox" name="done">Ολοκληρώθηκε</label></div>
+  <label>Σημειώσεις<textarea name="notes" maxlength="2000"></textarea></label>
+  <div class="tlog">
+    <div class="tlh"><b>Χρόνος σε αυτό το task</b><span id="tsum"></span></div>
+    <div id="tents"></div>
+    <div class="qadd"><label>Ημέρα<input type="date" id="qd"></label><label>Ώρες<input id="qh" inputmode="decimal" placeholder="π.χ. 5 ή 2:30" maxlength="6"></label><button type="button" id="qbtn">+ Προσθήκη</button></div>
+    <button type="button" id="qmore" class="lnk">Προσθήκη με ώρα από–έως…</button>
+  </div>
+  <div class="dact"><button type="button" class="del">Διαγραφή</button><button type="button" data-close>Άκυρο</button><button class="pri" type="submit">Αποθήκευση</button></div>
+</form></dialog>
+<dialog id="dLog"><form>
+  <h3>Χρόνος εργασίας</h3><input type="hidden" name="id">
+  <div class="f2"><label>Task<select name="taskId"></select></label><label>Project<input name="project" list="projs" maxlength="80"></label></div>
+  <div class="f2"><label>Ημερομηνία<input type="date" name="date" required></label><label>Σημείωση<input name="note" maxlength="300" placeholder="Τι έκανες"></label></div>
+  <div class="f2"><label>Ώρες<input type="number" name="h" min="0" max="24" step="any" inputmode="decimal" placeholder="π.χ. 5"></label><label>Λεπτά<input type="number" name="m" min="0" max="59" step="1" inputmode="numeric" placeholder="0"></label></div>
+  <p class="sub">Προαιρετικά: από τι ώρα μέχρι τι ώρα. Αν τα βάλεις, η διάρκεια υπολογίζεται μόνη της.</p>
+  <div class="f2"><label>Από<input type="time" name="start"></label><label>Έως<input type="time" name="end"></label></div>
+  <p class="calc" id="lcalc" aria-live="polite"></p>
+  <div class="dact"><button type="button" class="del">Διαγραφή</button><button type="button" data-close>Άκυρο</button><button class="pri" type="submit">Αποθήκευση</button></div>
+</form></dialog>
+<dialog id="dMeet"><form>
+  <h3>Meeting</h3><input type="hidden" name="id">
+  <label>Τίτλος<input name="title" required maxlength="200" placeholder="π.χ. Weekly με επιβλέποντα"></label>
+  <div class="f2"><label>Ημερομηνία<input type="date" name="date" required></label><label>Project<input name="project" list="projs" maxlength="80"></label></div>
+  <div class="f2"><label>Από<input type="time" name="start" required></label><label>Έως<input type="time" name="end" required></label></div>
+  <div class="f2"><label>Επανάληψη<select name="repeat"><option value="">Μία φορά</option><option value="weekly">Κάθε εβδομάδα</option></select></label><label>Μέχρι (προαιρετικό)<input type="date" name="until"></label></div>
+  <label>Σημειώσεις / σύνδεσμος<textarea name="notes" maxlength="2000"></textarea></label>
+  <div class="dact"><button type="button" class="del">Διαγραφή</button><button type="button" data-close>Άκυρο</button><button class="pri" type="submit">Αποθήκευση</button></div>
+</form></dialog>
+<dialog id="dKey"><form>
+  <h3 id="kTitle">Σύνδεση με τη βάση</h3>
+  <p class="sub" id="kText">Γράψε τον κωδικό της βάσης σου. Θα τον ζητήσει μία φορά σε κάθε συσκευή.</p>
+  <label>Κωδικός<input type="password" name="key" required minlength="8" autocomplete="current-password"></label>
+  <div id="kSetup" hidden>
+    <p class="sub">Αντίγραψε την παρακάτω γραμμή στο <b>api.php</b> στη θέση της αντίστοιχης γραμμής, ανέβασέ το ξανά και πάτα «Σύνδεση».</p>
+    <pre id="kLine" style="background:var(--soft);padding:10px;border-radius:8px;font-size:13px;overflow-x:auto;margin:8px 0"></pre>
+    <button type="button" id="kCopy">Αντιγραφή γραμμής</button>
+  </div>
+  <div class="dact"><button type="button" data-close>Αργότερα</button><button type="button" id="kGen" hidden>Φτιάξε τη γραμμή</button><button class="pri" type="submit">Σύνδεση</button></div>
+</form></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script>
+{
+const $=(s,r=document)=>r.querySelector(s),$$=(s,r=document)=>[...r.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parseYmd=s=>{const[y,m,d]=String(s).split('-').map(Number);return new Date(y,m-1,d)};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const mondayOf=d=>{const x=new Date(d.getFullYear(),d.getMonth(),d.getDate());x.setDate(x.getDate()-(x.getDay()+6)%7);return x};
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const toMin=t=>{const[h,m]=String(t||'0:0').split(':').map(Number);return(h||0)*60+(m||0)};
+const fromMin=m=>{m=Math.round(m);return pad(Math.floor(m/60)%24)+':'+pad(((m%60)+60)%60)};
+const dur=min=>{min=Math.max(0,Math.round(min));const h=Math.floor(min/60),m=min%60;return h?h+'ω '+pad(m)+'λ':m+'λ'};
+const decH=min=>(Math.round(min)/60).toFixed(2).replace('.',',');
+const clockTxt=ms=>{const s=Math.max(0,Math.floor(ms/1000));return Math.floor(s/3600)+':'+pad(Math.floor(s/60)%60)+':'+pad(s%60)};
+const DSH=['Δευ','Τρί','Τετ','Πέμ','Παρ','Σάβ','Κυρ'],DLONG=['Δευτέρα','Τρίτη','Τετάρτη','Πέμπτη','Παρασκευή','Σάββατο','Κυριακή'];
+const MON=['Ιαν','Φεβ','Μαρ','Απρ','Μαΐ','Ιουν','Ιουλ','Αυγ','Σεπ','Οκτ','Νοε','Δεκ'];
+const wd=d=>(d.getDay()+6)%7, dmy=d=>d.getDate()+'/'+(d.getMonth()+1);
+const isoWeek=d=>{const t=new Date(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate()));t.setUTCDate(t.getUTCDate()+3-(t.getUTCDay()+6)%7);const f=new Date(Date.UTC(t.getUTCFullYear(),0,4));return 1+Math.round(((t-f)/864e5-3+(f.getUTCDay()+6)%7)/7)};
+const ICON={check:'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M2 7.5l3 3L12 3.5" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+ play:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11l9-5.5z" fill="currentColor"/></svg>',
+ stop:'<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><rect x="2" y="2" width="10" height="10" rx="1.5" fill="currentColor"/></svg>',
+ add:'<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><circle cx="8" cy="9" r="6" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M8 5.5V9l2.4 1.6M14.5 1.5v5M12 4h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>',
+ pen:'<svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13l.6-3L10.5 3.1l2.4 2.4L6 12.4zM9.3 4.3l2.4 2.4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>'};
+
+/* ---------- storage ---------- */
+/* Local copy in the browser + the server database (api.php next to this file).
+   Set API='' to run without a server. */
+const API='api.php';
+const KEY='ores-deadlines-v1',META='ores-deadlines-sync',COL=['tasks','logs','meetings'];
+const S={tasks:[],logs:[],meetings:[],timer:null,timerMod:0,countMeet:true,cmMod:0,deleted:{},week:mondayOf(new Date()),view:'tasks'};
+const snap=()=>({tasks:S.tasks,logs:S.logs,meetings:S.meetings,timer:S.timer,timerMod:S.timerMod,countMeet:S.countMeet,cmMod:S.cmMod,deleted:S.deleted});
+function apply(d){for(const c of COL)S[c]=Array.isArray(d[c])?d[c].filter(x=>x&&typeof x.id==='string'):[];
+ S.timer=d.timer&&typeof d.timer.start==='number'?d.timer:null;S.timerMod=+d.timerMod||0;if(typeof d.countMeet==='boolean')S.countMeet=d.countMeet;S.cmMod=+d.cmMod||0;S.deleted=d.deleted&&typeof d.deleted==='object'?d.deleted:{}}
+let sync={rev:0,dirty:false,key:''};
+function load(){try{apply(JSON.parse(localStorage.getItem(KEY)||'{}'));Object.assign(sync,JSON.parse(localStorage.getItem(META)||'{}'));return true}catch(e){return false}}
+function saveLocal(){try{localStorage.setItem(KEY,JSON.stringify(snap()));localStorage.setItem(META,JSON.stringify(sync));return true}catch(e){return false}}
+function save(){sync.dirty=true;saveLocal();schedulePush()}
+function put(c,obj){obj.mod=Date.now();const a=S[c],i=a.findIndex(x=>x.id===obj.id);if(i<0)a.push(obj);else a[i]=obj;save();render()}
+function del(c,id){S[c]=S[c].filter(x=>x.id!==id);S.deleted[id]=Date.now();save();render()}
+function setTimerState(t){S.timer=t;S.timerMod=Date.now()}
+window.addEventListener('storage',e=>{if(e.key===KEY){load();render()}});
+
+/* merge two copies item by item: newest edit wins, deletions stick */
+function mergeIn(sv){if(!sv)return;const del={...(sv.deleted||{})};for(const[k,v]of Object.entries(S.deleted))if(!(del[k]>=v))del[k]=v;
+ for(const c of COL){const m=new Map();for(const x of(sv[c]||[]))if(x&&typeof x.id==='string')m.set(x.id,x);
+  for(const x of S[c]){const o=m.get(x.id);if(!o||(x.mod||0)>(o.mod||0))m.set(x.id,x)}
+  S[c]=[...m.values()].filter(x=>!(del[x.id]>=(x.mod||0)))}
+ if((+sv.timerMod||0)>S.timerMod){S.timer=sv.timer&&typeof sv.timer.start==='number'?sv.timer:null;S.timerMod=+sv.timerMod}
+ if((+sv.cmMod||0)>S.cmMod&&typeof sv.countMeet==='boolean'){S.countMeet=sv.countMeet;S.cmMod=+sv.cmMod}
+ const old=Date.now()-90*864e5;for(const k in del)if(del[k]<old)delete del[k];S.deleted=del}
+
+let net='init',pushT=0,pushing=false,again=false,lastOk=0;
+function setSave(state){net=state;const b=$('#save'),t={
+ init:'Σύνδεση με τη βάση…',saving:'Αποθήκευση στη βάση…',ok:'Αποθηκεύτηκε στη βάση · '+(lastOk?fromMin(new Date(lastOk).getHours()*60+new Date(lastOk).getMinutes()):''),
+ offline:'Εκτός σύνδεσης — κρατήθηκε τοπικά, θα ανέβει μόλις συνδεθείς',local:'Μόνο τοπικά σε αυτόν τον browser (δεν βρέθηκε το api.php)',
+ key:'Σύνδεση με τη βάση: χρειάζεται κωδικός',setup:'Η βάση δεν έχει ρυθμιστεί ακόμα — πάτα εδώ',err:'Σφάλμα βάσης — κρατήθηκε τοπικά'}[state];
+ b.textContent=t;b.classList.toggle('warn',['offline','key','setup','err'].includes(state));b.disabled=!['key','setup','err','offline'].includes(state)}
+async function api(method,body){const r=await fetch(API,{method,cache:'no-store',headers:Object.assign({'X-Key':encodeURIComponent(sync.key||'')},body?{'Content-Type':'application/json'}:{}),body:body?JSON.stringify(body):undefined});
+ let j=null;try{j=await r.json()}catch(e){}return{s:r.status,j}}
+function handleBad(r){if(!r.j){setSave('local');return}if(r.s===401){setSave('key');openKey(false)}else if(r.s===503&&r.j.error==='setup'){setSave('setup');openKey(true)}else setSave('err')}
+function schedulePush(){if(!API||['local','key','setup'].includes(net))return;clearTimeout(pushT);pushT=setTimeout(push,800)}
+async function push(){if(pushing){again=true;return}pushing=true;setSave('saving');
+ try{const sent=JSON.stringify(snap());const r=await api('POST',{rev:sync.rev,state:JSON.parse(sent)});
+  if(r.s===200&&r.j){sync.rev=r.j.rev;if(JSON.stringify(snap())===sent)sync.dirty=false;else again=true;lastOk=Date.now();setSave('ok');saveLocal()}
+  else if(r.s===409&&r.j){mergeIn(r.j.state);sync.rev=r.j.rev;saveLocal();render();again=true}
+  else handleBad(r)}
+ catch(e){setSave('offline')}
+ finally{pushing=false;if(again){again=false;setTimeout(push,50)}}}
+async function pull(){if(!API||location.protocol==='file:'){setSave('local');return}
+ try{const r=await api('GET');if(r.s!==200||!r.j){handleBad(r);return}
+  lastOk=Date.now();
+  if(r.j.state&&r.j.rev!==sync.rev){const before=JSON.stringify(r.j.state);mergeIn(r.j.state);sync.rev=r.j.rev;if(JSON.stringify(snap())!==before)sync.dirty=true;saveLocal();render()}
+  else if(!r.j.state&&(S.tasks.length||S.logs.length||S.meetings.length))sync.dirty=true;
+  setSave('ok');if(sync.dirty)push()}
+ catch(e){setSave('offline')}}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!pushing)pull()});
+window.addEventListener('online',()=>pull());
+
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),3200)}
+function download(name,text,type){const b=new Blob([text],{type});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+
+/* ---------- derived ---------- */
+const taskById=id=>S.tasks.find(t=>t.id===id);
+const todayStr=()=>ymd(new Date());
+function dueInfo(t){if(!t.deadline)return null;const dd=parseYmd(t.deadline),d=Math.round((dd-parseYmd(todayStr()))/864e5);
+ if(d<0)return{c:'o',d,txt:'Έληξε πριν '+(-d)+(d===-1?' μέρα':' μέρες')};
+ if(d===0)return{c:'o',d,txt:'Λήγει σήμερα'};if(d===1)return{c:'t',d,txt:'Αύριο'};
+ if(d<=7)return{c:'',d,txt:'Σε '+d+' μέρες · '+DSH[wd(dd)]};return{c:'',d,txt:DSH[wd(dd)]+' '+dmy(dd)}}
+function spentMap(){const m={};for(const l of S.logs)if(l.taskId)m[l.taskId]=(m[l.taskId]||0)+(l.end-l.start)/60000;if(S.timer&&S.timer.taskId)m[S.timer.taskId]=(m[S.timer.taskId]||0)+(Date.now()-S.timer.start)/60000;return m}
+function meetOn(m,ds){if(m.date===ds)return true;if(m.repeat!=='weekly'||ds<m.date)return false;if(m.until&&ds>m.until)return false;return parseYmd(m.date).getDay()===parseYmd(ds).getDay()}
+function meetLen(m){let x=toMin(m.end)-toMin(m.start);if(x<=0)x+=1440;return x}
+function weekItems(mon,withRun){const from=mon.getTime(),to=addDays(mon,7).getTime(),out=[];
+ for(const l of S.logs){if(l.start<from||l.start>=to)continue;const s=new Date(l.start),t=taskById(l.taskId);
+  out.push({k:'l',id:l.id,u:!!l.untimed,date:ymd(s),sm:l.untimed?0:s.getHours()*60+s.getMinutes(),min:(l.end-l.start)/60000,title:t?t.title:(l.title||'Άλλη εργασία'),project:(t?t.project:l.project)||l.project||'',note:l.note||''})}
+ for(let i=0;i<7;i++){const ds=ymd(addDays(mon,i));for(const m of S.meetings)if(meetOn(m,ds))out.push({k:'m',id:m.id,date:ds,sm:toMin(m.start),min:meetLen(m),title:m.title,project:m.project||'',note:m.notes||''})}
+ if(withRun&&S.timer&&S.timer.start>=from&&S.timer.start<to){const s=new Date(S.timer.start),t=taskById(S.timer.taskId);out.push({k:'r',id:'run',date:ymd(s),sm:s.getHours()*60+s.getMinutes(),min:(Date.now()-S.timer.start)/60000,title:t?t.title:(S.timer.title||'Χρονόμετρο'),project:t?t.project||'':'',note:''})}
+ return out.sort((a,b)=>a.date<b.date?-1:a.date>b.date?1:a.sm-b.sm)}
+const counts=it=>it.k!=='m'||S.countMeet;
+const sumMin=a=>a.filter(counts).reduce((s,i)=>s+i.min,0);
+
+/* ---------- timer ---------- */
+function stopTimer(silent){const t=S.timer;if(!t)return;const end=Date.now();setTimerState(null);
+ if(end-t.start<60000){save();render();if(!silent)toast('Λιγότερο από 1 λεπτό — δεν καταγράφηκε.');return}
+ const task=taskById(t.taskId);
+ S.logs.push({id:uid(),taskId:t.taskId||'',title:task?task.title:(t.title||'Άλλη εργασία'),project:task?task.project||'':'',start:t.start,end,note:'',mod:Date.now()});
+ save();render();toast('Καταγράφηκαν '+dur((end-t.start)/60000)+(task?' στο «'+task.title+'»':'')+'.')}
+function startTimer(taskId){if(S.timer&&S.timer.taskId===taskId)return;if(S.timer)stopTimer(true);const t=taskById(taskId);setTimerState({taskId,title:t?t.title:'',start:Date.now()});save();render()}
+
+/* ---------- render ---------- */
+let rq=0;function render(){if(!rq)rq=requestAnimationFrame(()=>{rq=0;draw()})}
+function draw(){renderClock();renderStats();
+ $$('nav.tabs a').forEach(a=>{if(a.dataset.v===S.view)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ for(const v of['tasks','week','hours'])$('#v-'+v).hidden=S.view!==v;
+ const mon=S.week,sun=addDays(mon,6);
+ $$('.wt').forEach(h=>h.textContent='Εβδ. '+isoWeek(mon)+' · '+mon.getDate()+(mon.getMonth()!==sun.getMonth()?' '+MON[mon.getMonth()]:'')+' – '+sun.getDate()+' '+MON[sun.getMonth()]+' '+sun.getFullYear());
+ const projs=[...new Set([...S.tasks,...S.meetings,...S.logs].map(x=>x.project).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'el'));
+ $('#projs').innerHTML=projs.map(p=>'<option value="'+esc(p)+'">').join('');
+ if(S.view==='tasks')renderTasks();else if(S.view==='week')renderWeek();else renderHours();
+ renderTaskLogs()}
+
+let crowSig='';
+function renderClock(){const run=!!S.timer,t=run&&taskById(S.timer.taskId);
+ $('#clock').classList.toggle('run',run);
+ $('#clbl').textContent=run?'Τρέχει από '+fromMin(new Date(S.timer.start).getHours()*60+new Date(S.timer.start).getMinutes()):'Χρονόμετρο σταματημένο';
+ $('#readout').textContent=clockTxt(run?Date.now()-S.timer.start:0);
+ $('#ctask').textContent=run?(t?t.title+(t.project?' · '+t.project:''):(S.timer.title||'Άλλη εργασία')):(S.tasks.some(x=>!x.done)?'Διάλεξε task και πάτα Έναρξη.':'Πρόσθεσε ένα task από κάτω για να ξεκινήσεις.');
+ const open=S.tasks.filter(x=>!x.done);const sig=(run?S.timer.taskId+S.timer.start:'')+'|'+open.map(x=>x.id+x.title).join();
+ if(sig===crowSig)return;crowSig=sig;
+ $('#crow').innerHTML=run?'<button class="stop" data-c="stop">'+ICON.stop+' Διακοπή & καταγραφή</button>'
+  :open.length?'<select id="csel" aria-label="Task για χρονόμετρο">'+open.map(x=>'<option value="'+esc(x.id)+'">'+esc(x.title)+'</option>').join('')+'</select><button data-c="start">'+ICON.play+' Έναρξη</button>':''}
+function renderStats(){const now=new Date(),td=todayStr(),wk=weekItems(mondayOf(now),true);
+ const today=sumMin(wk.filter(i=>i.date===td)),week=sumMin(wk);
+ const over=S.tasks.filter(t=>!t.done&&t.deadline&&t.deadline<td).length;
+ const nm=now.getHours()*60+now.getMinutes();let next=null;
+ for(let i=0;i<8&&!next;i++){const ds=ymd(addDays(now,i));const c=S.meetings.filter(m=>meetOn(m,ds)&&(i>0||toMin(m.start)>=nm)).sort((a,b)=>toMin(a.start)-toMin(b.start));if(c[0])next={m:c[0],i,d:addDays(now,i)}}
+ const nx=next?(next.i===0?'Σήμερα':next.i===1?'Αύριο':DSH[wd(next.d)]+' '+dmy(next.d))+' '+next.m.start+' · '+next.m.title:'Κανένα αυτές τις μέρες';
+ $('#stats').innerHTML='<div class="stat"><span>Σήμερα</span><b>'+dur(today)+'</b></div><div class="stat"><span>Αυτή την εβδομάδα</span><b>'+dur(week)+'</b></div>'+
+  '<div class="stat'+(over?' alert':'')+'"><span>Εκπρόθεσμα tasks</span><b>'+over+'</b></div><div class="stat"><span>Επόμενο meeting</span><b class="sm">'+esc(nx)+'</b></div>'}
+
+function rowHTML(t,sp){const di=dueInfo(t),run=S.timer&&S.timer.taskId===t.id,est=+t.est||0,tot=sp[t.id]||0;
+ return '<div class="trow'+(t.done?' done':'')+'" data-id="'+esc(t.id)+'">'+
+ '<button class="chk" data-a="toggle" aria-label="'+(t.done?'Επαναφορά σε ανοιχτό':'Σημείωσε ολοκληρωμένο')+'"><span class="box">'+(t.done?ICON.check:'')+'</span></button>'+
+ '<div><div class="tt">'+esc(t.title)+'</div><div class="meta">'+(t.project?'<span>'+esc(t.project)+'</span>':'')+'<span>'+(tot||est?dur(tot)+(est?' από '+dur(est*60):''):'Χωρίς χρόνο ακόμα')+'</span>'+(t.notes?'<span>Σημειώσεις</span>':'')+'</div>'+
+ (est?'<div class="bar"><i class="'+(tot>est*60?'over':'')+'" style="width:'+Math.min(100,tot/(est*60)*100).toFixed(1)+'%"></i></div>':'')+'</div>'+
+ (di&&!t.done?'<span class="due '+di.c+'">'+esc(di.txt)+'</span>':'<span></span>')+
+ '<div class="acts">'+(t.done?'':'<button class="ib'+(run?' on':'')+'" data-a="'+(run?'stop':'play')+'" aria-label="'+(run?'Διακοπή':'Έναρξη')+' χρονομέτρου">'+(run?ICON.stop:ICON.play)+'</button>')+
+ '<button class="ib" data-a="time" aria-label="Χειροκίνητη προσθήκη χρόνου">'+ICON.add+'</button><button class="ib" data-a="edit" aria-label="Επεξεργασία">'+ICON.pen+'</button></div></div>'}
+function renderTasks(){const sp=spentMap(),open=S.tasks.filter(t=>!t.done),done=S.tasks.filter(t=>t.done);
+ if(!S.tasks.length){$('#tlist').innerHTML='<div class="list" style="margin-top:20px"><div class="empty">Δεν υπάρχουν tasks ακόμα. Γράψε το πρώτο στο πεδίο από πάνω, βάλε deadline αν έχει, και πάτα ▶ όταν ξεκινάς.</div></div>';return}
+ const G=[['over','Εκπρόθεσμα',d=>d!==null&&d<0],['today','Σήμερα',d=>d===0],['week','Επόμενες 7 μέρες',d=>d>0&&d<=7],['later','Αργότερα',d=>d>7],['none','Χωρίς deadline',d=>d===null]];
+ const dv=t=>{const i=dueInfo(t);return i?i.d:null};
+ let h=G.map(([k,name,f])=>{const a=open.filter(t=>f(dv(t))).sort((x,y)=>(x.deadline||'').localeCompare(y.deadline||'')||(x.created||0)-(y.created||0));
+  return a.length?'<div class="grp '+k+'"><h2>'+name+' <small>'+a.length+'</small></h2><div class="list">'+a.map(t=>rowHTML(t,sp)).join('')+'</div></div>':''}).join('');
+ if(!open.length)h='<div class="list" style="margin-top:20px"><div class="empty">Όλα ολοκληρωμένα. Καλή δουλειά.</div></div>';
+ if(done.length){const d=[...done].sort((a,b)=>(b.doneAt||0)-(a.doneAt||0));h+='<details class="grp"><summary>Ολοκληρωμένα ('+done.length+')</summary><div class="list">'+d.map(t=>rowHTML(t,sp)).join('')+'</div></details>'}
+ const wasOpen=$('#tlist details')?.open;$('#tlist').innerHTML=h;if(wasOpen&&$('#tlist details'))$('#tlist details').open=true}
+
+const HPX=44;let wkH0=8;
+function renderWeek(){const mon=S.week,days=[...Array(7)].map((_,i)=>addDays(mon,i)),items=weekItems(mon,true),td=todayStr();
+ let h0=8,h1=20;for(const it of items){if(it.u)continue;h0=Math.min(h0,Math.floor(it.sm/60));h1=Math.max(h1,Math.ceil(Math.min(1440,it.sm+it.min)/60))}
+ wkH0=h0;const hrs=h1-h0,H=hrs*HPX;
+ let html='<div class="dh c"></div>'+days.map((d,i)=>{const ds=ymd(d),tot=sumMin(items.filter(x=>x.date===ds)),dls=S.tasks.filter(t=>!t.done&&t.deadline===ds);
+  const un=items.filter(x=>x.date===ds&&x.u);
+  return '<div class="dh'+(ds===td?' today':'')+'">'+DSH[i]+'<b>'+d.getDate()+'</b><span class="tot">'+(tot?dur(tot):'—')+'</span>'+
+   un.map(x=>'<button class="ut" data-k="l" data-id="'+esc(x.id)+'" title="Χωρίς συγκεκριμένη ώρα">'+dur(x.min)+' · '+esc(x.title)+'</button>').join('')+dls.map(t=>'<span class="dl" title="'+esc(t.title)+'">Deadline · '+esc(t.title)+'</span>').join('')+'</div>'}).join('');
+ html+='<div class="hrs" style="height:'+H+'px">'+[...Array(hrs)].map((_,i)=>i?'<span style="top:'+i*HPX+'px">'+pad(h0+i)+':00</span>':'').join('')+'</div>';
+ for(const d of days){const ds=ymd(d),di=items.filter(x=>x.date===ds&&!x.u),ms=di.filter(x=>x.k==='m'),ls=di.filter(x=>x.k!=='m');
+  const ends=[];for(const m of ms){let l=ends.findIndex(e=>e<=m.sm);if(l<0){l=ends.length;ends.push(0)}ends[l]=m.sm+m.min;m.lane=l}
+  const nl=Math.max(1,ends.length),mw=ls.length?64:100,lx=ms.length?66:0,lw=100-lx;
+  const blk=(it,left,width)=>{const top=(it.sm-h0*60)/60*HPX,ht=Math.max(18,it.min/60*HPX-2);
+   return '<button class="blk '+it.k+'" data-k="'+it.k+'" data-id="'+esc(it.id)+'" style="top:'+top.toFixed(1)+'px;height:'+ht.toFixed(1)+'px;left:calc('+left+'% + 2px);width:calc('+width+'% - 4px)" title="'+esc(it.title+' · '+fromMin(it.sm)+'–'+fromMin(it.sm+it.min))+'"><b>'+esc(it.title)+'</b>'+(ht>=32?fromMin(it.sm)+'–'+fromMin(it.sm+it.min):'')+'</button>'};
+  let c=ms.map(m=>blk(m,m.lane*mw/nl,mw/nl)).join('')+ls.map(l=>blk(l,lx,lw)).join('');
+  if(ds===td){const n=new Date(),nm=n.getHours()*60+n.getMinutes();if(nm>=h0*60&&nm<=h1*60)c+='<div class="now" style="top:'+((nm-h0*60)/60*HPX).toFixed(1)+'px"></div>'}
+  html+='<div class="col" data-date="'+ds+'" style="height:'+H+'px">'+c+'</div>'}
+ $('#wk').innerHTML=html}
+
+function renderHours(){const mon=S.week,items=weekItems(mon,false),cnt=items.filter(counts);
+ $('#cm').checked=S.countMeet;$('#htot').textContent=dur(sumMin(items));
+ const per=[...Array(7)].map((_,i)=>{const ds=ymd(addDays(mon,i)),a=items.filter(x=>x.date===ds);return{ds,i,t:a.filter(x=>x.k==='l').reduce((s,x)=>s+x.min,0),m:S.countMeet?a.filter(x=>x.k==='m').reduce((s,x)=>s+x.min,0):0}});
+ const mx=Math.max(60,...per.map(p=>p.t+p.m));
+ $('#hdays').innerHTML=per.map(p=>'<div class="drow"><span>'+DSH[p.i]+' '+dmy(parseYmd(p.ds))+'</span><span class="tr"><i class="a" style="width:'+(p.t/mx*100).toFixed(1)+'%"></i><i class="b" style="width:'+(p.m/mx*100).toFixed(1)+'%"></i></span><span class="v">'+(p.t+p.m?dur(p.t+p.m):'—')+'</span></div>').join('');
+ const pm={};for(const x of cnt){const k=x.project||'Χωρίς project';pm[k]=pm[k]||{t:0,m:0};pm[k][x.k==='m'?'m':'t']+=x.min}
+ const pr=Object.entries(pm).sort((a,b)=>(b[1].t+b[1].m)-(a[1].t+a[1].m));
+ $('#hproj').innerHTML=pr.length?'<thead><tr><th>Project</th><th class="n">Tasks</th><th class="n">Meetings</th><th class="n">Σύνολο</th></tr></thead><tbody>'+pr.map(([k,v])=>'<tr><td>'+esc(k)+'</td><td class="n">'+dur(v.t)+'</td><td class="n">'+dur(v.m)+'</td><td class="n">'+dur(v.t+v.m)+'</td></tr>').join('')+'</tbody>'
+  :'<tbody><tr><td class="empty">Τίποτα αυτή την εβδομάδα.</td></tr></tbody>';
+ $('#hlog').innerHTML=items.length?'<thead><tr><th>Ημέρα</th><th>Ώρα</th><th>Τύπος</th><th>Τίτλος</th><th>Project</th><th class="n">Διάρκεια</th><th>Σημείωση</th><th></th></tr></thead><tbody>'+
+  items.map(x=>{const d=parseYmd(x.date);return '<tr><td>'+DSH[wd(d)]+' '+dmy(d)+'</td><td style="white-space:nowrap">'+(x.u?'Χωρίς ώρα':fromMin(x.sm)+'–'+fromMin(x.sm+x.min))+'</td><td><span class="tag'+(x.k==='m'?' m':'')+'">'+(x.k==='m'?'Meeting':'Task')+'</span></td><td>'+esc(x.title)+'</td><td>'+esc(x.project)+'</td><td class="n">'+dur(x.min)+(x.k==='m'&&!S.countMeet?' *':'')+'</td><td>'+esc(x.note)+'</td><td><button data-k="'+x.k+'" data-id="'+esc(x.id)+'">Επεξεργασία</button></td></tr>'}).join('')+'</tbody>'
+  :'<tbody><tr><td class="empty">Καμία καταχώριση αυτή την εβδομάδα. Πάτα ▶ σε ένα task ή πρόσθεσε χρόνο χειροκίνητα.</td></tr></tbody>'}
+
+/* ---------- exports ---------- */
+const cell=v=>{v=String(v??'');if(/^[=+\-@]/.test(v))v="'"+v;return/[";\n\r]/.test(v)?'"'+v.replace(/"/g,'""')+'"':v};
+const csv=rows=>'﻿'+rows.map(r=>r.map(cell).join(';')).join('\r\n');
+const wkName=()=>ymd(S.week);
+$('#xDet').onclick=()=>{const it=weekItems(S.week,false);if(!it.length){toast('Δεν υπάρχουν καταχωρίσεις αυτή την εβδομάδα.');return}
+ const rows=[['Ημερομηνία','Ημέρα','Έναρξη','Λήξη','Τύπος','Τίτλος','Project','Λεπτά','Ώρες','Μετράει','Σημείωση']];
+ for(const x of it){const d=parseYmd(x.date);rows.push([dmy(d)+'/'+d.getFullYear(),DLONG[wd(d)],x.u?'':fromMin(x.sm),x.u?'':fromMin(x.sm+x.min),x.k==='m'?'Meeting':'Task',x.title,x.project,Math.round(x.min),decH(x.min),counts(x)?'Ναι':'Όχι',x.note])}
+ rows.push([]);rows.push(['Σύνολο','','','','','','',Math.round(sumMin(it)),decH(sumMin(it)),'','']);
+ download('ores-ebdomada-'+wkName()+'.csv',csv(rows),'text/csv;charset=utf-8');toast('Το CSV κατέβηκε.')};
+function summary(){const it=weekItems(S.week,false),mon=S.week,rows=[['Ημέρα','Ημερομηνία','Tasks (ώρες)','Meetings (ώρες)','Σύνολο (ώρες)']];
+ for(let i=0;i<7;i++){const ds=ymd(addDays(mon,i)),a=it.filter(x=>x.date===ds),t=a.filter(x=>x.k==='l').reduce((s,x)=>s+x.min,0),m=S.countMeet?a.filter(x=>x.k==='m').reduce((s,x)=>s+x.min,0):0;rows.push([DLONG[i],dmy(parseYmd(ds)),decH(t),decH(m),decH(t+m)])}
+ rows.push(['Σύνολο εβδομάδας','','','',decH(sumMin(it))]);rows.push([]);rows.push(['Project','','Tasks (ώρες)','Meetings (ώρες)','Σύνολο (ώρες)']);
+ const pm={};for(const x of it.filter(counts)){const k=x.project||'Χωρίς project';pm[k]=pm[k]||{t:0,m:0};pm[k][x.k==='m'?'m':'t']+=x.min}
+ for(const[k,v]of Object.entries(pm).sort((a,b)=>(b[1].t+b[1].m)-(a[1].t+a[1].m)))rows.push([k,'',decH(v.t),decH(v.m),decH(v.t+v.m)]);return{rows,it,pm}}
+$('#xSum').onclick=()=>{download('synopsi-ebdomadas-'+wkName()+'.csv',csv(summary().rows),'text/csv;charset=utf-8');toast('Η σύνοψη κατέβηκε.')};
+$('#xCopy').onclick=async()=>{const{it,pm}=summary(),mon=S.week;let s='Ώρες εβδομάδας '+$('.wt').textContent+'\nΣύνολο: '+dur(sumMin(it))+'\n\n';
+ for(let i=0;i<7;i++){const ds=ymd(addDays(mon,i)),m=sumMin(it.filter(x=>x.date===ds));if(m)s+=DLONG[i]+' '+dmy(parseYmd(ds))+': '+dur(m)+'\n'}
+ s+='\nΑνά project:\n'+Object.entries(pm).map(([k,v])=>'- '+k+': '+dur(v.t+v.m)).join('\n');
+ try{await navigator.clipboard.writeText(s);toast('Η σύνοψη αντιγράφηκε.')}catch(e){download('synopsi-'+wkName()+'.txt',s,'text/plain;charset=utf-8')}};
+$('#cm').onchange=e=>{S.countMeet=e.target.checked;S.cmMod=Date.now();save();render()};
+$('#bExp').onclick=()=>{download('ores-deadlines-backup-'+todayStr()+'.json',JSON.stringify(Object.assign({app:'ores-deadlines',v:1,exported:new Date().toISOString()},snap()),null,1),'application/json');toast('Το backup κατέβηκε.')};
+let impArmed=null;
+$('#bImp').onclick=()=>$('#bFile').click();
+$('#bFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;
+ try{const d=JSON.parse(await f.text());if(d.app!=='ores-deadlines'||!Array.isArray(d.tasks))throw 0;
+  const now=Date.now(),ok=x=>Array.isArray(x)?x.filter(o=>o&&typeof o==='object'&&typeof o.id==='string').map(o=>({...o,mod:now})):[];
+  const keep=new Set();S.tasks=ok(d.tasks);S.logs=ok(d.logs).filter(l=>typeof l.start==='number'&&typeof l.end==='number');S.meetings=ok(d.meetings);
+  for(const c of COL)for(const x of S[c]){keep.add(x.id);delete S.deleted[x.id]}
+  setTimerState(d.timer&&typeof d.timer.start==='number'?d.timer:null);
+  save();render();toast('Έγινε επαναφορά: '+S.tasks.length+' tasks, '+S.logs.length+' καταχωρίσεις, '+S.meetings.length+' meetings.')}
+ catch(err){toast('Το αρχείο δεν είναι backup αυτής της εφαρμογής.')}};
+
+/* ---------- dialogs ---------- */
+function armDel(dlg,fn){const b=$('.del',dlg);b.textContent='Διαγραφή';delete b.dataset.armed;
+ b.onclick=()=>{if(b.dataset.armed){dlg.close();fn()}else{b.dataset.armed='1';b.textContent='Σίγουρα; Πάτα ξανά';setTimeout(()=>{if(b.isConnected){delete b.dataset.armed;b.textContent='Διαγραφή'}},3500)}}}
+$$('dialog [data-close]').forEach(b=>b.onclick=()=>b.closest('dialog').close());
+const F=dlg=>$('form',dlg).elements;
+
+function openTask(t){const d=$('#dTask'),f=F(d);f.id.value=t.id;f.title.value=t.title||'';f.project.value=t.project||'';f.deadline.value=t.deadline||'';f.est.value=t.est||'';f.done.checked=!!t.done;f.notes.value=t.notes||'';
+ armDel(d,()=>{if(S.timer&&S.timer.taskId===t.id)stopTimer(true);del('tasks',t.id);toast('Το task διαγράφηκε. Ο χρόνος του μένει στις καταχωρίσεις.')});
+ curTask=t.id;$('#qd').value=todayStr();$('#qh').value='';d.showModal();renderTaskLogs()}
+$('#dTask form').onsubmit=e=>{e.preventDefault();const f=e.target.elements,o=taskById(f.id.value)||{created:Date.now()};
+ const done=f.done.checked;if(done&&S.timer&&S.timer.taskId===f.id.value)stopTimer(true);
+ put('tasks',{...o,id:f.id.value,title:f.title.value.trim(),project:f.project.value.trim(),deadline:f.deadline.value,est:f.est.value?+f.est.value:0,done,doneAt:done?(o.doneAt||Date.now()):0,notes:f.notes.value});$('#dTask').close()};
+
+function openLog(l,pre){const d=$('#dLog'),f=F(d),now=new Date();
+ const opts=[...S.tasks].sort((a,b)=>(a.done-b.done)||a.title.localeCompare(b.title,'el'));
+ f.taskId.innerHTML='<option value="">Άλλη εργασία (χωρίς task)</option>'+opts.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title)+(t.done?' (ολοκλ.)':'')+'</option>').join('');
+ if(l){const s=new Date(l.start),en=new Date(l.end),mins=Math.round((l.end-l.start)/60000);f.id.value=l.id;f.taskId.value=taskById(l.taskId)?l.taskId:'';f.project.value=l.project||'';f.date.value=ymd(s);f.note.value=l.note||'';
+  f.h.value=Math.floor(mins/60);f.m.value=mins%60;
+  f.start.value=l.untimed?'':fromMin(s.getHours()*60+s.getMinutes());f.end.value=l.untimed?'':fromMin(en.getHours()*60+en.getMinutes());
+  if(!taskById(l.taskId)&&l.title&&!l.note)f.note.value=l.title;$('.del',d).hidden=false;armDel(d,()=>{del('logs',l.id);toast('Η καταχώριση διαγράφηκε.')})}
+ else{const p=pre||{};f.id.value='';f.taskId.value=p.taskId||'';const t=taskById(f.taskId.value);f.project.value=t?t.project||'':'';f.date.value=p.date||ymd(now);f.h.value='';f.m.value='';f.start.value='';f.end.value='';f.note.value='';$('.del',d).hidden=true}
+ calcNote();d.showModal();(l?f.h:f.h).focus()}
+const LF=()=>F($('#dLog'));
+const durVal=f=>Math.round((parseFloat(String(f.h.value).replace(',','.'))||0)*60+(parseFloat(f.m.value)||0));
+function calcNote(){const f=LF(),d=durVal(f),tm=f.start.value&&f.end.value;
+ $('#lcalc').textContent=d>0?'Διάρκεια: '+dur(d)+(tm?' · '+f.start.value+'–'+f.end.value:' · χωρίς συγκεκριμένη ώρα'):'Βάλε διάρκεια ή ώρα από–έως.'}
+function syncTimes(){const f=LF();if(f.start.value&&f.end.value){let d=toMin(f.end.value)-toMin(f.start.value);if(d<=0)d+=1440;f.h.value=Math.floor(d/60);f.m.value=d%60}calcNote()}
+function syncDur(){const f=LF(),d=durVal(f);if(d>0&&f.start.value)f.end.value=fromMin(toMin(f.start.value)+d);else if(d>0&&f.end.value)f.start.value=fromMin(toMin(f.end.value)-d+1440);calcNote()}
+['start','end'].forEach(n=>$('#dLog [name='+n+']').addEventListener('input',syncTimes));
+['h','m'].forEach(n=>$('#dLog [name='+n+']').addEventListener('input',syncDur));
+$('#dLog [name=taskId]').onchange=e=>{const t=taskById(e.target.value);if(t)F($('#dLog')).project.value=t.project||''};
+function saveLog(o){const t=taskById(o.taskId),base=parseYmd(o.date).getTime();let s,en,untimed=false;
+ if(o.start&&o.end){s=base+toMin(o.start)*60000;en=base+toMin(o.end)*60000;if(en<=s)en+=864e5}
+ else if(o.start&&o.min>0){s=base+toMin(o.start)*60000;en=s+o.min*60000}
+ else if(o.end&&o.min>0){en=base+toMin(o.end)*60000;s=en-o.min*60000}
+ else if(o.min>0){untimed=true;s=base;en=base+o.min*60000}
+ else{toast('Βάλε διάρκεια ή ώρα από–έως.');return false}
+ if(en-s>1440*60000){toast('Μία καταχώριση μπορεί να είναι έως 24 ώρες — χώρισέ τη σε μέρες.');return false}
+ put('logs',{id:o.id||uid(),taskId:t?t.id:'',title:t?t.title:(o.note||'Άλλη εργασία'),project:o.project!=null?o.project:(t?t.project||'':''),start:s,end:en,untimed,note:o.note||''});
+ toast('Καταγράφηκαν '+dur((en-s)/60000)+' στις '+dmy(parseYmd(o.date))+'.');return true}
+$('#dLog form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
+ if(saveLog({id:f.id.value,taskId:f.taskId.value,project:f.project.value.trim(),date:f.date.value,start:f.start.value,end:f.end.value,min:durVal(f),note:f.note.value.trim()}))$('#dLog').close()};
+
+/* time entries inside the task dialog */
+let curTask='';
+const parseDur=v=>{v=String(v||'').trim().replace(',','.');if(!v)return 0;if(v.includes(':')){const[h,m]=v.split(':');return Math.round((+h||0)*60+(+m||0))}const n=parseFloat(v);return isNaN(n)?0:Math.round(n*60)};
+function renderTaskLogs(){const d=$('#dTask');if(!d.open||!curTask)return;
+ const ls=S.logs.filter(l=>l.taskId===curTask).sort((a,b)=>b.start-a.start),tot=ls.reduce((s,l)=>s+(l.end-l.start)/60000,0);
+ $('#tsum').textContent=ls.length?'Σύνολο '+dur(tot):'';
+ $('#tents').innerHTML=ls.length?ls.slice(0,60).map(l=>{const s=new Date(l.start),e=new Date(l.end);
+  return '<div class="tent"><span>'+DSH[wd(s)]+' '+dmy(s)+' <small>'+(l.untimed?'χωρίς ώρα':fromMin(s.getHours()*60+s.getMinutes())+'–'+fromMin(e.getHours()*60+e.getMinutes()))+(l.note?' · '+esc(l.note):'')+'</small></span><span class="n">'+dur((l.end-l.start)/60000)+'</span><button type="button" data-l="'+esc(l.id)+'">Αλλαγή</button></div>'}).join('')+(ls.length>60?'<p class="sub">…και '+(ls.length-60)+' παλαιότερες (στην καρτέλα «Ώρες»).</p>':'')
+  :'<p class="sub">Δεν έχει καταγραφεί χρόνος ακόμα. Πρόσθεσε ώρες ανά μέρα από κάτω.</p>'}
+$('#tents').onclick=e=>{const b=e.target.closest('[data-l]');if(!b)return;const l=S.logs.find(x=>x.id===b.dataset.l);if(l)openLog(l)};
+$('#qbtn').onclick=()=>{const min=parseDur($('#qh').value),date=$('#qd').value;
+ if(!date){toast('Διάλεξε ημέρα.');return}if(min<=0){toast('Γράψε ώρες, π.χ. 5 ή 2:30.');$('#qh').focus();return}
+ if(saveLog({taskId:curTask,date,min,note:''})){$('#qh').value='';$('#qd').value=ymd(addDays(parseYmd(date),1));$('#qh').focus()}};
+$('#qh').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#qbtn').click()}});
+$('#qmore').onclick=()=>openLog(null,{taskId:curTask,date:$('#qd').value||todayStr()});
+$('#dTask').addEventListener('close',()=>{curTask=''});
+
+function openMeet(m,pre){const d=$('#dMeet'),f=F(d);
+ if(m){f.id.value=m.id;f.title.value=m.title;f.date.value=m.date;f.start.value=m.start;f.end.value=m.end;f.repeat.value=m.repeat||'';f.until.value=m.until||'';f.project.value=m.project||'';f.notes.value=m.notes||'';$('.del',d).hidden=false;
+  armDel(d,()=>{del('meetings',m.id);toast(m.repeat?'Διαγράφηκε όλη η σειρά.':'Το meeting διαγράφηκε.')});$('.del',d).title=m.repeat?'Διαγράφει όλες τις επαναλήψεις':''}
+ else{const p=pre||{};f.id.value='';f.title.value='';f.date.value=p.date||todayStr();f.start.value=p.start||'10:00';f.end.value=fromMin(toMin(p.start||'10:00')+60);f.repeat.value='';f.until.value='';f.project.value='';f.notes.value='';$('.del',d).hidden=true}
+ d.showModal()}
+$('#dMeet form').onsubmit=e=>{e.preventDefault();const f=e.target.elements;
+ put('meetings',{id:f.id.value||uid(),title:f.title.value.trim(),date:f.date.value,start:f.start.value,end:f.end.value,repeat:f.repeat.value,until:f.repeat.value?f.until.value:'',project:f.project.value.trim(),notes:f.notes.value});$('#dMeet').close()};
+
+/* ---------- events ---------- */
+$('#addf').onsubmit=e=>{e.preventDefault();const f=e.target.elements,title=f.title.value.trim();if(!title)return;
+ put('tasks',{id:uid(),title,project:f.project.value.trim(),deadline:f.deadline.value,est:f.est.value?+f.est.value:0,done:false,doneAt:0,notes:'',created:Date.now()});
+ const keep=f.project.value;e.target.reset();f.project.value=keep;f.title.focus()};
+$('#tlist').onclick=e=>{const b=e.target.closest('button[data-a]');if(!b)return;const t=taskById(b.closest('.trow').dataset.id);if(!t)return;
+ const a=b.dataset.a;
+ if(a==='toggle'){const done=!t.done;if(done&&S.timer&&S.timer.taskId===t.id)stopTimer(true);put('tasks',{...t,done,doneAt:done?Date.now():0});if(done)toast('«'+t.title+'» ολοκληρώθηκε.')}
+ else if(a==='play')startTimer(t.id);else if(a==='stop')stopTimer();else if(a==='time')openLog(null,{taskId:t.id});else openTask(t)};
+$('#crow').onclick=e=>{const b=e.target.closest('button[data-c]');if(!b)return;if(b.dataset.c==='stop')stopTimer();else{const v=$('#csel')?.value;if(v)startTimer(v)}};
+document.addEventListener('click',e=>{const w=e.target.closest('[data-w]');if(!w)return;const n=+w.dataset.w;S.week=n?addDays(S.week,7*n):mondayOf(new Date());render()});
+$('#addMeet').onclick=()=>openMeet(null);$('#addLog').onclick=()=>openLog(null);
+function openItem(k,id){if(k==='m'){const m=S.meetings.find(x=>x.id===id);if(m)openMeet(m)}else if(k==='l'){const l=S.logs.find(x=>x.id===id);if(l)openLog(l)}else if(k==='r')toast('Το χρονόμετρο τρέχει — σταμάτησέ το από πάνω.')}
+$('#wk').onclick=e=>{const b=e.target.closest('[data-k]');if(b){openItem(b.dataset.k,b.dataset.id);return}
+ const c=e.target.closest('.col');if(!c)return;const r=c.getBoundingClientRect(),m=wkH0*60+Math.floor((e.clientY-r.top)/HPX*2)*30;openMeet(null,{date:c.dataset.date,start:fromMin(Math.min(m,1410))})};
+$('#hlog').onclick=e=>{const b=e.target.closest('button[data-k]');if(b)openItem(b.dataset.k,b.dataset.id)};
+function route(){const h=location.hash.slice(1);S.view=['tasks','week','hours'].includes(h)?h:'tasks';render()}
+window.addEventListener('hashchange',route);
+
+/* ---------- database password ---------- */
+let keyShown=false;
+function openKey(setup){const d=$('#dKey');if(d.open||(keyShown&&!openKey.force))return;keyShown=true;openKey.force=false;
+ $('#kTitle').textContent=setup?'Πρώτη ρύθμιση της βάσης':'Σύνδεση με τη βάση';
+ $('#kText').textContent=setup?'Διάλεξε έναν κωδικό (τουλάχιστον 8 χαρακτήρες) και πάτα «Φτιάξε τη γραμμή». Ο κωδικός δεν γράφεται ποτέ ο ίδιος στον server, μόνο το αποτύπωμά του.'
+  :'Γράψε τον κωδικό της βάσης σου. Θα σου τον ζητήσει μία φορά σε κάθε συσκευή.';
+ $('#kSetup').hidden=true;$('#kGen').hidden=!setup;F(d).key.value=sync.key||'';d.showModal()}
+$('#kGen').onclick=async()=>{const v=F($('#dKey')).key.value;if(v.length<8){toast('Τουλάχιστον 8 χαρακτήρες.');return}
+ try{const h=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(v));const hex=[...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  $('#kLine').textContent="$PASSWORD_SHA256 = '"+hex+"';";$('#kSetup').hidden=false;sync.key=v;saveLocal()}
+ catch(e){toast('Χρειάζεται https για αυτό το βήμα.')}};
+$('#kCopy').onclick=async()=>{try{await navigator.clipboard.writeText($('#kLine').textContent);toast('Αντιγράφηκε.')}catch(e){toast('Επίλεξε τη γραμμή και αντίγραψέ τη.')}};
+$('#dKey form').onsubmit=e=>{e.preventDefault();sync.key=e.target.elements.key.value;saveLocal();keyShown=false;$('#dKey').close();setSave('init');pull()};
+$('#save').onclick=()=>{if(net==='key'||net==='setup'){openKey.force=true;keyShown=false;openKey(net==='setup')}else pull()};
+
+load();
+route();
+pull();
+let lastMin=-1;
+setInterval(()=>{if(S.timer)$('#readout').textContent=clockTxt(Date.now()-S.timer.start);const m=new Date().getMinutes();if(m!==lastMin){lastMin=m;render()}},1000);
+}
+</script>
+</body>
+</html>
